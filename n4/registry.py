@@ -57,3 +57,13 @@ TOPICS = [
     (CORE, "Decimals and Money", [("Add and Subtract Money", core.decimals_money), ("Multiply Money", core.money_times)]),
     (CORE, "Rounding", [("Round Whole Numbers", core.round_whole), ("Round Decimals", core.round_dp)]),
 ]
+
+# Skills that also get a "(non-calculator)" copy with easy numbers. The Skill Gym (Core Skills) is always non-calculator.
+NC_SKILLS = [
+    ("Percentages", "Percentage of an Amount"), ("Percentages", "VAT"), ("Percentages", "Discounts and Sales"),
+    ("Fractions", "Fraction of an Amount"), ("Ratio and Proportion", "Sharing in a Ratio"), ("Ratio and Proportion", "Direct Proportion"),
+    ("Speed, Distance and Time", "Finding the Distance"), ("Measures", "Weights and Totals"), ("Measures", "Metric Units"),
+    ("Wages and Salaries", "Pay from Rate and Salary"), ("Interest and Loans", "Simple Interest"), ("Perimeter", "Rectangles and Squares"),
+    ("Area", "Rectangles, Squares and Triangles"), ("Volume", "Cuboids"), ("Budgeting", "Income and Spending"),
+    ("Averages and Range", "Mean, Median, Mode and Range"), ("Tolerance", "Outside the Tolerance"),
+]

@@ -4,8 +4,9 @@
   const app = document.getElementById("app");
   const COLOURS = {"Numeracy": "var(--num)", "Finance and Statistics": "var(--fin)", "Geometry and Measure": "var(--geo)"};
   const UNITS = Object.keys(COLOURS);
-  const COURSE = B.topics.filter(t => !t.gym);
+  const COURSE = B.topics.filter(t => !t.gym && !t.assess);
   const GYM = B.topics.filter(t => t.gym);
+  const PAPERS = B.assessments || [];
   // app topic -> past paper topic, where the names differ
   const PP_ALIAS = {"National Insurance": "National Insurance and Net Pay", "Area of a Circle": "Area",
     "Decimal Places": "Significant Figures and Decimal Places", "Significant Figures": "Significant Figures and Decimal Places",
@@ -78,7 +79,7 @@
   function header(card, q, number) {
     const {t, l} = BYID[q.id];
     const head = add(card, "div", {class: "head"});
-    add(head, "h3", {}, `${number} · ${esc(t.name)}`);
+    add(head, "h3", {}, `${number} · ${t.assess ? "Question" : esc(t.name)}`);
     const right = add(head, "div", {class: "row"});
     if (q.ch) add(right, "span", {class: "pill hard"}, "🔥 Challenging");
     add(right, "span", {class: "pill"}, esc(l.name));
@@ -376,7 +377,8 @@
   }
 
   /* Buttons for the multiplication and division scaffolds: the pupil types in the numbers. */
-  const TOOLS = {multiply: {label: "× Multiplication scaffold", h: 520}, divide: {label: "÷ Division scaffold", h: 460}};
+  const TOOLS = {multiply: {label: "× Multiplication scaffold", h: 520}, divide: {label: "÷ Division scaffold", h: 460},
+    add: {label: "+ Chimney sum: adding", h: 520}, subtract: {label: "− Chimney sum: subtracting", h: 520}, round: {label: "Rounding number line", h: 480}};
   function toolButtons(parent, q) {
     if (!q.tools) return;
     const row = add(parent, "div", {class: "row tools"});
@@ -569,7 +571,9 @@
         <a class="card" href="#/practice"><h3>Practice</h3><p class="soft">Try questions. Get help if you are stuck.</p></a>
         <a class="card" href="#/gaps"><h3>Gap Buster</h3><p class="soft">Fix the mistakes people often make in the exam.</p></a>
         <a class="card" href="#/test"><h3>Test</h3><p class="soft">Timed, no help, marked at the end with what to revise.</p></a>
+        <a class="card" href="#/assessments"><h3>Unit assessments</h3><p class="soft">Practice papers like the real ones, with a no-calculator part.</p></a>
         <a class="card" href="#/gym"><h3>Skill Gym</h3><p class="soft">Quick number practice with no calculator.</p></a>
+        <a class="card" href="#/scaffolds"><h3>Scaffolds</h3><p class="soft">Lattice, bus stop, chimney sums and more, step by step.</p></a>
       </div>
       <p class="soft small" style="margin-top:24px">Your work is saved on this device only. Nothing is sent away.</p>`;
   }
@@ -579,6 +583,38 @@
     app.innerHTML = `<h1>Scaffolds</h1>
       <p class="soft">Step-by-step tools for lattice multiplication, bus stop division, chimney sums, rounding and more. Type in your own numbers.</p>
       <iframe src="scaffolds.html" title="Maths scaffolds" class="widget" style="width:100%;height:80vh;min-height:600px;border:1px solid var(--line);border-radius:12px;background:#faf7f0"></iframe>`;
+  }
+
+  // ---------------------------------------------------------------- scaffolds (lattice, bus stop, chimney sums ...)
+  function scaffolds() {
+    app.innerHTML = `<h1>Scaffolds</h1>
+      <p class="soft">Step-by-step tools for lattice multiplication, bus stop division, chimney sums, rounding and more. Type in your own numbers.</p>
+      <iframe src="scaffolds.html" title="Maths scaffolds" class="widget" style="width:100%;height:80vh;min-height:600px;border:1px solid var(--line);border-radius:12px;background:#faf7f0"></iframe>`;
+  }
+
+  // ---------------------------------------------------------------- unit assessments (made-up practice papers)
+  function assessments() {
+    app.innerHTML = `<h1>Unit assessments</h1>
+      <p class="soft">Practice papers in the style of the SQA National 4 unit assessments. Each one has fixed questions, a timer and no help. You need about half the marks to pass.
+      In a <strong>no calculator</strong> paper, scaffold buttons under the questions open the lattice, bus stop and chimney sum helpers.</p>`;
+    for (const u of [...new Set(PAPERS.map(p => p.unit))]) {
+      add(app, "h2", {}, esc(u === "Added Value" ? "Added Value Unit test" : u));
+      const grid = add(app, "div", {class: "grid"});
+      for (const p of PAPERS.filter(x => x.unit === u)) {
+        const done = store.tests.filter(t => t.kind === "Unit assessment: " + p.title + " " + p.version);
+        const best = done.length ? Math.max(...done.map(t => Math.round(100 * t.score / t.total))) : null;
+        const card = add(grid, "a", {class: "card", href: "#/assessments", style: `--unit:${COLOURS[u] || "var(--accent)"}`},
+          `<h3>${esc(p.title)} · ${p.version}</h3><div class="soft small">${p.ids.length} questions · ${p.mins} minutes</div>
+           <div class="small">${p.calc ? "🧮 Calculator allowed" : "✏️ No calculator · scaffolds available"}</div>
+           <div class="soft small">${best === null ? "Not tried yet" : `Best: ${best}%`}</div>`);
+        card.addEventListener("click", e => { e.preventDefault(); startPaper(p); });
+      }
+    }
+  }
+
+  function startPaper(p) {
+    const questions = p.ids.map(id => BYID[id].q);
+    runPaper(questions, p.mins, "Unit assessment: " + p.title + " " + p.version, {tools: !p.calc, title: `${p.title} · ${p.version}`, note: p.note});
   }
 
   function practice() {
@@ -823,8 +859,15 @@
       used.add(q.id);
       questions.push(q);
     }
+    runPaper(questions, mins, kind, {});
+  }
+
+  /* Sits a list of questions against the clock. opts: {tools: show scaffold buttons, title, note}. */
+  function runPaper(questions, mins, kind, opts) {
     test = {questions, answers: {}, kind, ends: Date.now() + mins * 60000};
     app.innerHTML = "";
+    if (opts.title) add(app, "h1", {}, esc(opts.title));
+    if (opts.note) add(app, "p", {class: "soft"}, esc(opts.note));
     const bar = add(app, "div", {class: "timer"});
     const time = add(bar, "b", {role: "timer"});
     const finish = button(bar, "Finish and mark", () => {
@@ -837,6 +880,7 @@
       const card = add(app, "article", {class: "card q"});
       header(card, q, i + 1);
       card.querySelector(".head .row").remove();      // no skill name or flag in a test
+      if (opts.tools) toolButtons(card, q);
       partsOf(q).forEach((part, j) => {
         if (part.explain) return;
         const wrap = add(card, "div", {class: q.parts ? "part" : ""});
@@ -863,9 +907,11 @@
     let score = 0, total = 0;
     const byTopic = {};
     const cards = questions.map((q, i) => {
-      const {t} = BYID[q.id];
+      const {t: t0, l: l0} = BYID[q.id];
+      const t = t0.assess ? {id: l0.of} : t0;
       const card = el("article", {class: "card q"});
       header(card, q, i + 1);
+      if (t0.assess) card.querySelector(".head .row").remove();
       let all = true;
       partsOf(q).forEach((part, j) => {
         if (part.explain) return;
@@ -889,7 +935,7 @@
     store.tests.push({when: new Date().toISOString().slice(0, 10), score, total, kind: test.kind});
     store.tests = store.tests.slice(-20);
     save(); tally();
-    app.innerHTML = `<h1>${score} out of ${total}</h1><p class="soft">${Math.round(100 * score / total)}% on this test.</p>`;
+    app.innerHTML = `<h1>${score} out of ${total}</h1><p class="soft">${Math.round(100 * score / total)}% on this test.${/^Unit assessment/.test(test.kind) ? (score / total >= 0.5 ? " That is a pass (about half marks)." : " Not a pass yet: you need about half the marks. Look at the topics below.") : ""}</p>`;
     const weak = Object.entries(byTopic).filter(([, s]) => s.right < s.n);
     if (weak.length) {
       add(app, "h2", {}, "Revise next");
@@ -1000,7 +1046,7 @@
     stopClock(); test = null;
     if (window.speechSynthesis) speechSynthesis.cancel();
     const [page = "", arg, sub] = location.hash.replace(/^#\/?/, "").split("/");
-    const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg, sub), gaps: () => arg ? gapTopic(arg) : gaps(), test: testSetup, gym, results};
+    const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg, sub), gaps: () => arg ? gapTopic(arg) : gaps(), test: testSetup, assessments, gym, scaffolds, results};
     const inLesson = page === "learn" && !!arg;
     document.body.classList.toggle("wide", inLesson);
     if (!inLesson) document.body.classList.remove("teaching");

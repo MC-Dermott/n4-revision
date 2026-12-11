@@ -2,6 +2,7 @@
 import math
 import random
 
+from . import kit as K
 from .kit import *
 from .numeracy import NAMES, name
 
@@ -13,6 +14,8 @@ def wage_basic():
     if kind == "week":
         rate = random.choice([8.6, 9.5, 10.4, 11, 12.5, 13.2, 9.25, 10.75])
         hrs = random.randint(12, 40)
+        if K.NC:
+            rate, hrs = random.choice([8, 9, 10, 12]), random.choice([10, 20, 30, 40])
         job = pick(["shop assistant", "cleaner", "waiter", "mechanic", "joiner", "care worker"])
         ans = rnd(rate * hrs)
         return Q(f"A {job} earns {money2(rate)} an hour. They work {hrs} hours in one week. How much do they earn?", ans,
@@ -200,6 +203,8 @@ def simple_interest():
     p = random.choice([500, 800, 1000, 1500, 2000, 2500, 4000, 5000])
     r = random.choice([1.5, 2, 2.5, 3, 4, 5])
     t = random.randint(2, 5)
+    if K.NC:
+        p, r, t = random.choice([500, 1000, 2000]), random.choice([1, 2, 5, 10]), random.randint(2, 4)
     yr = rnd(p * r / 100)
     I = rnd(yr * t)
     if random.random() < 0.5:

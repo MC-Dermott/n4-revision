@@ -18,9 +18,11 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+from n4 import kit
 from n4.kit import Skip
 from n4.lessons import LESSONS
-from n4.registry import TOPICS, CORE
+from n4.registry import TOPICS, CORE, NC_SKILLS
+from n4 import assessments as AS
 
 PER_LEVEL = 14
 TRIES = 400
@@ -61,27 +63,78 @@ def key_of(q):
     return json.dumps([q["text"], q.get("a"), [(p["text"], p.get("a")) for p in q.get("parts", [])]], default=str)
 
 
-def make_level(unit, topic, skill, fn):
-    random.seed(f"{SEED}-{topic}-{skill}")
+def plain_text(h):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<svg[\s\S]*?</svg>", " ", h)))
+
+
+def tools_for(q, topic):
+    """Scaffold buttons for a NON-calculator question: the working the question needs."""
+    ps = q.get("parts") or [q]
+    asked = plain_text(" ".join([q["text"]] + [p.get("text", "") for p in ps]))
+    every = asked + plain_text(" ".join(x for p in ps for x in p.get("sol", []) + [s["p"] for s in p.get("steps", [])]))
+    ops = []
+    if "×" in every:
+        ops.append("multiply")
+    if "÷" in every:
+        ops.append("divide")
+    if topic in ("Adding and Subtracting", "Decimals and Money"):
+        if "+" in asked:
+            ops.append("add")
+        if "−" in asked or "-" in asked:
+            ops.append("subtract")
+    if topic == "Rounding":
+        ops.append("round")
+    return ops
+
+
+def make_level(unit, topic, skill, fn, nc=False, seed="", count=PER_LEVEL, scaffold=False):
+    random.seed(f"{SEED}-{seed}{topic}-{skill}-{'nc' if nc else ''}")
+    kit.NC = nc
     seen, qs = set(), []
-    for _ in range(TRIES):
-        if len(qs) >= PER_LEVEL:
-            break
-        try:
-            q = fn()
-        except Skip:
-            continue
-        if q is None:
-            continue
-        k = key_of(q)
-        if k in seen:
-            continue
-        seen.add(k)
-        q["id"] = slug(unit, topic, skill) + "-" + hashlib.sha1(k.encode()).hexdigest()[:8]
-        qs.append(q)
-    if len(qs) < 8:
+    try:
+        for _ in range(TRIES):
+            if len(qs) >= count:
+                break
+            try:
+                q = fn()
+            except Skip:
+                continue
+            if q is None:
+                continue
+            k = key_of(q)
+            if k in seen:
+                continue
+            seen.add(k)
+            q["id"] = slug(unit, topic, skill, "nc" if nc else "", seed) + "-" + hashlib.sha1(k.encode()).hexdigest()[:8]
+            if scaffold:
+                tools = tools_for(q, topic)
+                if tools:
+                    q["tools"] = tools
+            qs.append(q)
+    finally:
+        kit.NC = False
+    if len(qs) < min(8, count):
         raise RuntimeError(f"{topic} / {skill}: only {len(qs)} questions")
     return qs
+
+
+N5_SITE = HERE.parent / "n5-revision-site" / "site"
+TOOL_HIDE = "<style>.backBtn, .appContainer h1, .appContainer .sub, .appContainer .foot{display:none!important}</style>"
+
+
+def write_tools():
+    """site/scaffolds.html (the scaffold page) and one small page per scaffold for the buttons under a question.
+    The scaffolds are the N5 site's own (Luke's maths_scaffolds); multiply and divide are copied as the N5 site built them."""
+    (HERE / "site/widgets").mkdir(parents=True, exist_ok=True)
+    page = (N5_SITE / "scaffolds.html").read_text()
+    page = re.sub(r"@import url\(['\"]?https?://[^)]*\);?", "", page)
+    (HERE / "site/scaffolds.html").write_text(page)
+    for op in ("multiply", "divide"):
+        (HERE / f"site/widgets/tool-{op}.html").write_text((N5_SITE / f"widgets/tool-{op}.html").read_text())
+    head, _, tail = page.rpartition("</body>")
+    for op, app in (("add", "ca-app"), ("subtract", "cs-app"), ("round", "rn-app")):
+        script = f"{TOOL_HIDE}<script>window.addEventListener('load',function(){{showApp('{app}');var p=document.querySelector('#{app} .pill[data-mode=\"custom\"]');if(p)p.click();}});</script></body>"
+        (HERE / f"site/widgets/tool-{op}.html").write_text(head + script + tail)
 
 
 def main():
@@ -89,9 +142,14 @@ def main():
     for unit, name, levels in TOPICS:
         entry = {"id": slug(unit, name), "unit": unit, "name": name, "gym": unit == CORE, "exact": unit == CORE, "levels": []}
         for skill, fn in levels:
-            qs = make_level(unit, name, skill, fn)
+            qs = make_level(unit, name, skill, fn, scaffold=unit == CORE)
             entry["levels"].append({"name": skill, "questions": qs, "exam": False})
             total += len(qs)
+        for skill, fn in levels:     # easy-number copies for non-calculator practice, with scaffold buttons
+            if (name, skill) in NC_SKILLS:
+                qs = make_level(unit, name, skill, fn, nc=True, scaffold=True)
+                entry["levels"].append({"name": f"{skill} (non-calculator)", "base": skill, "noncalc": True, "questions": qs, "exam": False})
+                total += len(qs)
         topics.append(entry)
     by_name = {t["name"]: t for t in topics}
     lessons = []
@@ -99,7 +157,7 @@ def main():
         secs = LESSONS.get(t["name"])
         if not secs:
             raise RuntimeError(f"no lesson for {t['name']}")
-        known = {l["name"] for l in t["levels"]}
+        known = {l["name"] for l in t["levels"] if not l.get("noncalc")}
         built = []
         for title, notes, examples, warns, skills in secs:
             for s in skills:
@@ -112,7 +170,23 @@ def main():
         if covered != known:
             raise RuntimeError(f"{t['name']}: skills not in any lesson section: {known - covered}")
         lessons.append({"id": t["id"], "title": t["name"], "unit": "Number skills" if t["gym"] else t["unit"], "worksheet": False, "sections": built})
-    bank = {"course": "National 4 Applications of Mathematics", "topics": topics, "lessons": lessons, "pastPapers": {}}
+    fn_of = {(n, sk): f for _, n, ls in TOPICS for sk, f in ls}
+    unit_of = {n: u for u, n, _ in TOPICS}
+    papers, held = [], []
+    for pid, title, unit, items, mins, calc, note in AS.PAPERS:
+        for ver in AS.VERSIONS:
+            ids = []
+            for k, it in enumerate(items):
+                topic, skill, nc = it[0], it[1], len(it) > 2
+                q = make_level(unit_of[topic], topic, skill, fn_of[(topic, skill)], nc=nc, seed=f"{pid}{ver}{k}", count=1, scaffold=not calc)[0]
+                q["id"] = f"assess-{pid}-{ver}-{k + 1}"
+                held.append({"name": f"{title} {ver} Q{k + 1}", "base": skill, "of": slug(unit_of[topic], topic), "noncalc": True, "questions": [q], "exam": False})
+                ids.append(q["id"])
+            papers.append({"id": f"{pid}-{ver}".lower(), "title": title, "version": ver, "unit": unit, "mins": mins, "calc": calc, "note": note, "ids": ids})
+    topics.append({"id": "unit-assessments", "unit": "Numeracy", "name": "Unit assessments", "gym": False, "assess": True, "exact": False, "levels": held})
+    total += len(held)
+    write_tools()
+    bank = {"course": "National 4 Applications of Mathematics", "topics": topics, "lessons": lessons, "pastPapers": {}, "assessments": papers}
     out = HERE / "site/data/bank.js"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("window.BANK = " + json.dumps(bank, ensure_ascii=False, separators=(",", ":")) + ";\n")

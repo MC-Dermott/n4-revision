@@ -41,6 +41,16 @@ for (const lesson of BANK.lessons) for (const s of lesson.sections) for (const [
   const t = BANK.topics.find(x => x.id === tid);
   if (!t || !t.levels.find(l => l.name === skill)) bad.push(`lesson ${lesson.title}: missing skill ${tid}/${skill}`);
 }
+for (const p of BANK.assessments) {
+  const ids = new Set(BANK.topics.flatMap(t => t.levels.flatMap(l => l.questions.map(q => q.id))));
+  for (const id of p.ids) if (!ids.has(id)) bad.push(`paper ${p.id}: missing question ${id}`);
+  if (!p.calc) for (const id of p.ids) {
+    const q = BANK.topics.flatMap(t => t.levels.flatMap(l => l.questions)).find(x => x.id === id);
+    if (/√|π|compound/.test(JSON.stringify(q.text))) bad.push(`non-calculator paper ${p.id}: ${id} looks calculator-only`);
+  }
+}
+const ncq = BANK.topics.flatMap(t => t.levels.filter(l => l.noncalc).flatMap(l => l.questions));
+console.log(`${ncq.filter(q => q.tools).length} non-calculator questions carry scaffold buttons, ${BANK.assessments.length} practice papers`);
 console.log(`${BANK.topics.length} topics, ${n} questions, ${parts} answers checked`);
 if (bad.length) { console.log(bad.slice(0, 40).join("\n")); console.log(`${bad.length} problems`); process.exit(1); }
 console.log("all good");

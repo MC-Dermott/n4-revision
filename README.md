@@ -29,8 +29,19 @@ Everything is in `n4/` (standard library Python only, no app repo needed):
 Question wording rules: SQA-type contexts, generic names, "they" not "he/she", non-calculator numbers where the past material is non-calculator.
 Money, times and decimals answers are checked by `check.js` (it accepts £, units and `07:30` / `0730`).
 
+## Scaffolds and non-calculator work
+- The **Scaffolds** page is the N5 site's own (`scaffolds.html`, copied by `export_bank.py` from `../n5-revision-site`).
+- Skills listed in `NC_SKILLS` (registry.py) get a "(non-calculator)" copy with easy numbers (generators check `kit.NC`). The Skill Gym is always non-calculator.
+- Every non-calculator question gets scaffold buttons under it (multiply = lattice, divide = bus stop, chimney sums for + and −, rounding number line),
+  chosen by `tools_for()` in `export_bank.py` from the signs in the question and its working.
+
+## Unit assessments (made up)
+`n4/assessments.py` lists the papers: Numeracy, Managing Finance and Statistics, Geometry and Measures, and the Added Value Unit test
+(Part 1 no calculator, with scaffold buttons; Part 2 calculator). Each has versions A and B (fixed seeds, so a paper never changes). Pupils sit them
+on the **Unit assessments** page against the clock; about half marks is a pass, and results go in the Results page.
+
 ## Not on the N4 site yet (the N5 site has them)
-Simulations and labs, "never miss" exam-frequency lists, past paper links, the Scaffolds page and the live class question tools.
+Simulations and labs, "never miss" exam-frequency lists, past paper links and the live class question tools.
 `site/stubs.js` gives the shared page code empty defaults for these. N4 has no equivalent of the N5 past-paper set yet.
 
 ## Publishing

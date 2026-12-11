@@ -6,6 +6,7 @@ Everything is built from the question's own numbers, so the text, steps, worked 
 """
 import html
 import math
+
 import random
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -148,6 +149,9 @@ def Multi(context, parts):
         q["label"] = label
         out["parts"].append(q)
     return out
+
+
+NC = False   # set by the exporter while it builds the "(non-calculator)" version of a skill: easy numbers only
 
 
 class Skip(Exception):

@@ -2,6 +2,7 @@
 import math
 import random
 
+from . import kit as K
 from .kit import *
 from .numeracy import name
 
@@ -62,6 +63,8 @@ def formula_latest():
 
 def perim_rect():
     l, w = random.randint(4, 40), random.randint(3, 25)
+    if K.NC:
+        l, w = random.randint(4, 15), random.randint(3, 10)
     sq = random.random() < 0.25
     if sq:
         l = w
@@ -118,6 +121,8 @@ def area_basic():
     kind = pick(["rect", "tri", "sq"])
     if kind == "rect":
         l, w = random.randint(4, 30), random.randint(3, 20)
+        if K.NC:
+            l, w = random.randint(3, 12), random.randint(2, 9)
         return Q(f"Find the area of this rectangle." + rect_svg(l, w, "m"), l * w, [(f"{l} × {w}", l * w)], [f"Area = length × breadth = {l} × {w} = <strong>{l * w} m²</strong>"],
                  [(2 * (l + w), "that is the perimeter. Area = length × breadth.")])
     if kind == "sq":
@@ -176,6 +181,8 @@ def paint_walls():
 
 def vol_cuboid():
     l, w, h = random.randint(3, 20), random.randint(2, 12), random.randint(2, 10)
+    if K.NC:
+        l, w, h = random.randint(2, 10), random.randint(2, 5), random.randint(2, 5)
     what = pick(["fish tank", "toolbox", "shoe box", "storage crate", "paddling pool"])
     return Q(f"A {what} is a cuboid. Find its volume." + cuboid_svg(l, w, h), l * w * h, [(f"{l} × {w}", l * w), (f"× {h}", l * w * h)],
              [f"V = l × w × h = {l} × {w} × {h} = <strong>{l * w * h} cm³</strong>"], [(l + w + h, "multiply, don't add."), (2 * (l * w + w * h + l * h), "that is the surface area.")])

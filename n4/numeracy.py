@@ -3,6 +3,7 @@ import math
 import random
 from fractions import Fraction
 
+from . import kit as K
 from .kit import *
 
 NAMES = ["Amy", "Ben", "Chloe", "Dan", "Eilidh", "Fraser", "Gemma", "Hamish", "Iona", "Jack", "Kirsty", "Liam",
@@ -18,6 +19,8 @@ def name():
 def pct_of_amount():
     p = pick([5, 10, 15, 20, 25, 30, 40, 50, 60, 75])
     amt = pick([40, 60, 80, 120, 150, 160, 200, 240, 300, 360, 400, 500, 800])
+    if K.NC:
+        p, amt = pick([10, 20, 25, 50, 75]), pick([40, 80, 120, 200, 400, 600])
     ans = amt * p / 100
     ctx = pick([("a class of {a} pupils", "pupils"), ("a crowd of {a} people", "people"), ("a bill of £{a}", "£")])
     if ctx[1] == "£":
@@ -33,6 +36,8 @@ def pct_of_amount():
 
 def vat():
     price = pick([120, 150, 200, 250, 300, 340, 400, 450, 500, 600, 700, 800, 1200])
+    if K.NC:
+        price = pick([100, 200, 250, 300, 400, 500, 600, 800])
     item = pick(["TV", "laptop", "washing machine", "sofa", "bike", "games console", "phone"])
     v = price * 0.2
     return Q(f"A {item} costs {money(price)} + VAT. VAT is 20%. What is the total price?", price + v,
@@ -44,6 +49,8 @@ def vat():
 def discount():
     p = pick([10, 15, 20, 25, 30, 40, 50])
     price = pick([40, 60, 80, 120, 140, 160, 200, 240, 300])
+    if K.NC:
+        p, price = pick([10, 20, 25, 50]), pick([40, 60, 80, 120, 200])
     item = pick(["jacket", "pair of trainers", "bike helmet", "coat", "tent", "school bag"])
     d = price * p / 100
     return Q(f"A {item} costs {money(price)}. In a sale it is {p}% off. What is the sale price?", price - d,
@@ -155,6 +162,8 @@ def ratio_share():
     if math.gcd(a, bb) != 1:
         raise Skip
     unit = pick([5, 10, 12, 15, 20, 25, 30, 40])
+    if K.NC:
+        unit = pick([5, 10, 20])
     total = (a + bb) * unit
     who = pick([("£", "prize money"), ("", "kg of food"), ("£", "profit"), ("", "sweets")])
     n1, n2 = random.sample(NAMES, 2)
@@ -163,7 +172,7 @@ def ratio_share():
     suffix = "" if cur or thing == "sweets" else " kg"
     big = max(a, bb)
     sh = unit * big
-    t = f"{n1} and {n2} share {amt(total)}{'' if cur else ' ' + thing.replace('kg of ', '')} in the ratio {a}:{bb}. How much does the one with the bigger share get?" \
+    t = f"{n1} and {n2} share {fnum(total)} {thing} in the ratio {a}:{bb}. How much does the one with the bigger share get?" \
         if not cur else f"{n1} and {n2} share {amt(total)} in the ratio {a}:{bb}. How much is the bigger share?"
     return Q(t, sh,
              [(f"Add the parts of the ratio: {a} + {bb}", a + bb), (f"Find 1 part: {fnum(total)} ÷ {a + bb}", unit), (f"Multiply by the bigger number, {big}", sh)],
@@ -313,6 +322,10 @@ def timetable():
 def sdt_distance():
     s = pick([20, 24, 30, 36, 40, 45, 48, 50, 60, 12, 16])
     mins = pick([15, 20, 30, 45, 40, 12, 24, 36, 6, 10])
+    if K.NC:
+        s, mins = pick([12, 24, 36, 48, 60, 40]), pick([15, 30, 45, 10])
+        if s * mins % 60:
+            raise Skip
     d = s * mins / 60
     ctx = pick([("A bus", "mph", "miles"), ("A cyclist", "km/h", "km"), ("A car", "mph", "miles")])
     return Q(f"{ctx[0]} travels at a steady {s} {ctx[1]} for {mins} minutes. How far does it travel?", d,
@@ -445,6 +458,8 @@ def metric():
 def weights():
     n = pick([6, 8, 10, 12, 15, 20, 24])
     one = pick([50, 75, 80, 100, 120, 125, 150, 200])
+    if K.NC:
+        n, one = pick([4, 5, 10]), pick([50, 100, 200])
     box = pick([100, 150, 225, 250, 300, 400])
     tot = box + n * one
     thing = pick(["bars of soap", "tins of beans", "packets of tea", "candles"])
